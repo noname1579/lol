@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Давай расстанемся</title>
+<style>
+  :root{
+    --bg:#0f1216; --card:#1a1f27; --text:#e8ecf2;
+    --muted:#8b95a5; --accent:#ff4d6d; --yes:#ff8c42;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    background:radial-gradient(1200px 600px at 20% -10%, #2b2134 0%, var(--bg) 55%);
+    color:var(--text);}
+  #app{position:relative; width:100vw; height:100dvh; display:flex; align-items:center; justify-content:center;}
+  .card{position:relative; z-index:2; width:min(86vw, 380px); padding:34px 24px 28px;
+    background:linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0));
+    border:1px solid rgba(255,255,255,.08); border-radius:26px;
+    backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    box-shadow:0 30px 80px rgba(0,0,0,.55); text-align:center; overflow:hidden;}
+  .card::before{content:""; position:absolute; inset:0; pointer-events:none;
+    background:radial-gradient(400px 160px at 50% -40%, rgba(255,77,109,.14), transparent 70%);}
+  .emoji{font-size:58px; margin-bottom:14px; animation:float 3.4s ease-in-out infinite;}
+  h1{font-size:26px; line-height:1.25; margin:0 0 10px; font-weight:700; letter-spacing:.2px;}
+  p{margin:0 0 26px; color:var(--muted); font-size:16px; line-height:1.5;}
+  .btns{display:flex; flex-direction:column; gap:14px;}
+  button{-webkit-appearance:none; appearance:none; border:0; cursor:pointer;
+    font-family:inherit; font-size:18px; font-weight:600; border-radius:16px;
+    padding:16px 0; transition:transform .12s ease, box-shadow .2s ease, opacity .25s ease;}
+  .no{background:#222a36; color:var(--text); box-shadow:inset 0 1px 0 rgba(255,255,255,.08);}
+  .no:active{transform:scale(.96);}
+  .yes{position:relative; background:linear-gradient(135deg, var(--accent), var(--yes));
+    color:#1a1208; box-shadow:0 12px 34px rgba(255,77,109,.35);}
+  .yes.disabled{opacity:.92;}
+  .yes:active{transform:scale(.96);}
+  .yes:disabled{cursor:default;}
+  .error{position:relative; z-index:3; margin-top:20px; padding:12px 14px; border-radius:12px;
+    background:rgba(255,77,109,.14); border:1px solid rgba(255,77,109,.45);
+    color:#ffb3bd; font-size:14px; display:none;}
+  .error.show{display:block; animation:shake .5s ease;}
+  .footer{position:absolute; bottom:18px; left:0; right:0; z-index:2;
+    color:var(--muted); font-size:12px; opacity:.7;}
+  .confetti{position:fixed; top:-12px; left:0; width:10px; height:14px; z-index:5;
+    pointer-events:none; animation:fall linear forwards;}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+  @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+  @keyframes fall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(110vh) rotate(720deg)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="card" id="card">
+    <div class="emoji">💔</div>
+    <h1>Давай расстанемся</h1>
+    <p>Мне правда жаль, что так вышло.<br>Но ответь честно.</p>
+    <div class="btns">
+      <button class="yes" id="yesBtn">Да</button>
+      <button class="no" id="noBtn">Нет</button>
+    </div>
+    <div class="error" id="error"></div>
+  </div>
+  <div class="footer">просто нажми «Нет» — и всё будет хорошо</div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const yesBtn = document.getElementById('yesBtn');
+  const noBtn  = document.getElementById('noBtn');
+  const error  = document.getElementById('error');
+  const card   = document.getElementById('card');
+
+  // кнопка «Да» убегает от пальца: чем ближе курсор/касание, тем дальше
+  function runAway(e){
+    const rect = yesBtn.getBoundingClientRect();
+    let cx, cy;
+    if(e.touches && e.touches[0]){ cx = e.touches[0].clientX; cy = e.touches[0].clientY; }
+    else { cx = e.clientX; cy = e.clientY; }
+    const dx = cx - (rect.left + rect.width/2);
+    const dy = cy - (rect.top  + rect.height/2);
+    const dist = Math.max(60, Math.hypot(dx, dy));
+    const angle = Math.atan2(dy, dx);
+    const push = 150 / Math.max(dist, 1);         // чем ближе — тем сильнее толчок
+    const tx = Math.round(Math.cos(angle) * push * 6);
+    const ty = Math.round(Math.sin(angle) * push * 6);
+    yesBtn.style.transition = 'transform .35s cubic-bezier(.3,.7,.4,1.2)';
+    yesBtn.style.transform = 'translate(' + tx + 'px, ' + ty + 'px) rotate(' + (tx*0.4) + 'deg)';
+    yesBtn.classList.add('disabled');
+  }
+
+  // ловим и движение мыши/пальца, и приближение — кнопка реагирует заранее
+  window.addEventListener('mousemove', runAway, {passive:true});
+  window.addEventListener('touchmove', runAway, {passive:true});
+  yesBtn.addEventListener('mouseenter', runAway);
+  yesBtn.addEventListener('touchstart', runAway, {passive:true});
+
+  // если всё-таки попали (редкий случай) — честная «ошибка»
+  yesBtn.addEventListener('click', function(e){
+    e.preventDefault();
+    showError('Произошла ошибка. Попробуй ещё раз.');
+    resetYes();
+  });
+
+  // «Нет» — живой ответ, каждый раз новый
+  const replies = [
+    'Конечно нет. Я и не сомневался.',
+    'Нет? Тогда зачем мы вообще это начали?',
+    'Хорошо. Но я запомнил этот ответ.',
+    'Нет — это тоже ответ. Просто самый удобный.',
+    'Ладно. В этот раз поверю.'
+  ];
+  let replyIdx = 0;
+  noBtn.addEventListener('click', function(){
+    error.classList.remove('show');
+    error.textContent = '';
+    const line = replies[replyIdx % replies.length];
+    replyIdx++;
+    // короткий «сбой» — и новый текст на кнопке
+    noBtn.style.transition = 'opacity .15s';
+    noBtn.style.opacity = '.4';
+    setTimeout(function(){
+      noBtn.textContent = line;
+      noBtn.style.opacity = '1';
+    }, 150);
+    // лёгкая тряска карточки + конфетти
+    card.classList.remove('shake');
+    void card.offsetWidth;
+    card.classList.add('shake');
+    burstConfetti();
+  });
+
+  function showError(msg){
+    error.textContent = msg;
+    error.classList.remove('show');
+    void error.offsetWidth;
+    error.classList.add('show');
+  }
+
+  function resetYes(){
+    // через миг кнопка возвращается на место — и снова готова убегать
+    setTimeout(function(){
+      yesBtn.style.transition = 'transform .5s cubic-bezier(.4,0,.2,1)';
+      yesBtn.style.transform = '';
+      yesBtn.classList.remove('disabled');
+    }, 600);
+  }
+
+  function burstConfetti(){
+    const colors = ['#ff4d6d','#ff8c42','#ffd166','#7ee0a3','#6dd5ed'];
+    for(let i=0;i<26;i++){
+      const c = document.createElement('div');
+      c.className = 'confetti';
+      c.style.left = (Math.random()*100) + 'vw';
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = (2.4 + Math.random()*2.2) + 's';
+      c.style.animationDelay = (Math.random()*0.35) + 's';
+      document.body.appendChild(c);
+      setTimeout(function(){ c.remove(); }, 5200);
+    }
+  }
+})();
+</script>
+</body>
+</html>
